@@ -92,9 +92,6 @@ press_recents:
 wait_for:
 {"action":"wait_for","text":"expected text","timeout_ms":3000}
 
-screenshot:
-{"action":"screenshot"}
-
 read_screen:
 {"action":"read_screen","outputKey":"page_text"}
 
@@ -213,6 +210,7 @@ RULES:
 
                     if (result.isFailure) {
                         val error = result.exceptionOrNull()
+
                         val message = when {
                             error?.message?.contains("401") == true ->
                                 "Invalid API key"
@@ -234,29 +232,28 @@ RULES:
                         return@withLock
                     }
 
-                    var rawJson = result.getOrThrow()
+                    val rawJson = result.getOrThrow()
 
                     var validation = LLMResponseValidator.validate(
                         rawJson
                     )
 
                     if (!validation.isValid) {
-                        failTask(
-                            safeCommand,
-                            "Invalid AI response: ${
-                                validation.errors.firstOrNull()
-                                    ?: "unknown validation error"
-                            }"
+
+                        _state.value = AgentState.Running(
+                            "correcting AI response..."
                         )
-                        return@withLock
-                    }
 
-                    var actions = ActionJsonParser.parse(rawJson)
-
-                    if (actions == null) {
                         val retry = universalAdapter.complete(
                             fullSystem,
-                            "$safeCommand\n\nRespond with a valid JSON array only."
+                            """
+$ safeCommand
+
+Your previous response was invalid.
+Return ONLY a valid JSON array.
+Use only the supported actions and required arguments.
+Do not include markdown or explanations.
+""".trimIndent().replace("$ ", "")
                         )
 
                         if (retry.isFailure) {
@@ -267,26 +264,23 @@ RULES:
                             return@withLock
                         }
 
-                        rawJson = retry.getOrThrow()
-
                         validation = LLMResponseValidator.validate(
-                            rawJson
+                            retry.getOrThrow()
                         )
-
-                        actions = if (validation.isValid) {
-                            ActionJsonParser.parse(rawJson)
-                        } else {
-                            null
-                        }
                     }
 
-                    if (actions == null || actions.isEmpty()) {
+                    if (!validation.isValid || validation.actions.isEmpty()) {
                         failTask(
                             safeCommand,
-                            "Could not parse AI action plan"
+                            "Invalid AI response: ${
+                                validation.errors.joinToString("; ")
+                                    .ifBlank { "No valid actions returned" }
+                            }"
                         )
                         return@withLock
                     }
+
+                    val actions = validation.actions
 
                     val latency =
                         System.currentTimeMillis() - startTime
@@ -386,6 +380,7 @@ RULES:
                     }
 
                     val outputKey = action.outputKey
+
                     if (outputKey != null) {
                         workingMemory.set(outputKey, response)
                     }
