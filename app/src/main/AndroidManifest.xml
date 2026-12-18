@@ -2,7 +2,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Permissões gerais -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -20,11 +19,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.OpenJarvis">
 
-        <!-- Tela principal -->
         <activity
             android:name=".ui.MainActivity"
-            android:exported="true"
-            android:theme="@style/Theme.OpenJarvis">
+            android:exported="true">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -33,14 +30,11 @@
 
         </activity>
 
-        <!-- Configurações -->
         <activity
             android:name=".ui.SettingsActivity"
             android:exported="false"
-            android:parentActivityName=".ui.MainActivity"
-            android:theme="@style/Theme.OpenJarvis" />
+            android:parentActivityName=".ui.MainActivity" />
 
-        <!-- Serviço de acessibilidade -->
         <service
             android:name=".accessibility.JarvisAccessibilityService"
             android:exported="true"
@@ -56,7 +50,6 @@
 
         </service>
 
-        <!-- Serviço da I.R.I.S. -->
         <service
             android:name=".ui.OverlayService"
             android:exported="false"
@@ -68,7 +61,6 @@
 
         </service>
 
-        <!-- Serviço de downloads -->
         <service
             android:name=".local.DownloadService"
             android:exported="false"
