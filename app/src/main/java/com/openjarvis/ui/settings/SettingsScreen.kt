@@ -1,3 +1,4 @@
+
 package com.openjarvis.ui.settings
 
 import androidx.compose.animation.*
@@ -15,20 +16,19 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openjarvis.llm.UniversalAdapter
@@ -47,19 +47,17 @@ fun SettingsScreen(
     var showBaseUrlField by remember { mutableStateOf(false) }
     var showProvidersDropdown by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
-    var lastSaved by remember { mutableStateOf(0L) }
     var savedVisible by remember { mutableStateOf(false) }
     var voiceEnabled by remember { mutableStateOf(false) }
     var speakResults by remember { mutableStateOf(true) }
-    var speechRate by remember { mutableStateOf(1.05f) }
     var sttMode by remember { mutableStateOf("Push to Talk") }
-    
+
     LaunchedEffect(selectedProvider) {
         showBaseUrlField = selectedProvider == "Custom"
     }
-    
+
     val scrollState = rememberScrollState()
-    
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -71,7 +69,7 @@ fun SettingsScreen(
                 .statusBarsPadding()
         ) {
             SettingsHeader(onNavigateBack = onNavigateBack)
-            
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -79,21 +77,23 @@ fun SettingsScreen(
                     .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
                 SectionLabel("AI PROVIDER")
-                
+
                 Spacer(modifier = Modifier.height(12.dp))
-                
+
                 ProviderSelectorCard(
                     selectedProvider = selectedProvider,
                     isExpanded = showProvidersDropdown,
-                    onToggle = { showProvidersDropdown = !showProvidersDropdown },
+                    onToggle = {
+                        showProvidersDropdown = !showProvidersDropdown
+                    },
                     onSelect = { provider ->
                         selectedProvider = provider
                         showProvidersDropdown = false
                     }
                 )
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 FloatingLabelTextField(
                     value = baseUrl,
                     onValueChange = { baseUrl = it },
@@ -101,23 +101,26 @@ fun SettingsScreen(
                     isFocused = showBaseUrlField,
                     visible = showBaseUrlField
                 )
-                
+
                 FloatingLabelTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
                     label = "API Key",
                     isFocused = false,
-                    isPassword = !showPassword,
-                    onTogglePassword = { showPassword = !showPassword }
+                    isPassword = true,
+                    showPassword = showPassword,
+                    onTogglePassword = {
+                        showPassword = !showPassword
+                    }
                 )
-                
+
                 FloatingLabelTextField(
                     value = model,
                     onValueChange = { model = it },
                     label = "Model",
                     isFocused = false
                 )
-                
+
                 Text(
                     text = "Works with any OpenAI-compatible API",
                     style = TextStyle(
@@ -127,62 +130,75 @@ fun SettingsScreen(
                         color = VoidColor.TextDisabled
                     )
                 )
-                
+
                 Spacer(modifier = Modifier.height(24.dp))
-                
+
                 TestConnectionButton(
+                    selectedProvider = selectedProvider,
                     apiKey = apiKey,
                     baseUrl = baseUrl,
                     model = model,
                     onSave = { name, url, key, mdl ->
                         onSaveProvider(name, url, key, mdl)
-                        lastSaved = System.currentTimeMillis()
                         savedVisible = true
                     }
                 )
-                
+
                 Spacer(modifier = Modifier.height(32.dp))
-                
+
                 SectionLabel("VOICE")
-                
+
                 Spacer(modifier = Modifier.height(12.dp))
-                
+
                 SettingsToggleRow(
                     title = "Voice Assistant",
                     subtitle = "Push to Talk · VAD supported",
                     enabled = voiceEnabled,
-                    onToggle = { voiceEnabled = !voiceEnabled }
+                    onToggle = {
+                        voiceEnabled = !voiceEnabled
+                    }
                 )
-                
+
                 if (voiceEnabled) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    
+
                     SettingsToggleRow(
                         title = "Speak Results",
-                        subtitle = "Jarvis reads results aloud",
+                        subtitle = "I.R.I.S. reads results aloud",
                         enabled = speakResults,
-                        onToggle = { speakResults = !speakResults }
+                        onToggle = {
+                            speakResults = !speakResults
+                        }
                     )
-                    
+
                     Spacer(modifier = Modifier.height(8.dp))
-                    
-                    // STT Mode selector
+
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         color = VoidColor.Void900,
-                        border = BorderStroke(1.dp, VoidColor.BorderSubtle)
+                        border = BorderStroke(
+                            1.dp,
+                            VoidColor.BorderSubtle
+                        )
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { 
-                                    sttMode = if (sttMode == "Push to Talk") "Auto (VAD)" else "Push to Talk"
+                                .clickable {
+                                    sttMode =
+                                        if (sttMode == "Push to Talk") {
+                                            "Auto (VAD)"
+                                        } else {
+                                            "Push to Talk"
+                                        }
                                 }
                                 .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text(
                                     text = "STT Mode",
                                     style = TextStyle(
@@ -192,11 +208,13 @@ fun SettingsScreen(
                                         color = VoidColor.TextPrimary
                                     )
                                 )
+
                                 Text(
-                                    text = if (sttMode == "Push to Talk") 
-                                        "Hold mic to record, release to send" 
-                                    else 
-                                        "Tap to record, auto-sends on silence",
+                                    text = if (sttMode == "Push to Talk") {
+                                        "Hold mic to record, release to send"
+                                    } else {
+                                        "Tap to record, auto-sends on silence"
+                                    },
                                     style = TextStyle(
                                         fontFamily = FontFamily.Default,
                                         fontWeight = FontWeight(400),
@@ -205,6 +223,7 @@ fun SettingsScreen(
                                     )
                                 )
                             }
+
                             Text(
                                 text = sttMode,
                                 style = TextStyle(
@@ -216,15 +235,17 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    
+
                     Spacer(modifier = Modifier.height(8.dp))
-                    
-                    // Model status
+
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         color = VoidColor.Void800,
-                        border = BorderStroke(1.dp, VoidColor.BorderSubtle)
+                        border = BorderStroke(
+                            1.dp,
+                            VoidColor.BorderSubtle
+                        )
                     ) {
                         Row(
                             modifier = Modifier.padding(16.dp),
@@ -236,8 +257,12 @@ fun SettingsScreen(
                                 tint = VoidColor.Green,
                                 modifier = Modifier.size(20.dp)
                             )
+
                             Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text(
                                     text = "Speech Recognition",
                                     style = TextStyle(
@@ -247,6 +272,7 @@ fun SettingsScreen(
                                         color = VoidColor.TextPrimary
                                     )
                                 )
+
                                 Text(
                                     text = "Google Speech · Online",
                                     style = TextStyle(
@@ -257,6 +283,7 @@ fun SettingsScreen(
                                     )
                                 )
                             }
+
                             Text(
                                 text = "Ready",
                                 style = TextStyle(
@@ -269,40 +296,42 @@ fun SettingsScreen(
                         }
                     }
                 }
-                
+
                 Spacer(modifier = Modifier.height(32.dp))
-                
+
                 SectionLabel("PERMISSIONS")
-                
+
                 Spacer(modifier = Modifier.height(12.dp))
-                
+
                 PermissionRow(
                     title = "Accessibility",
                     subtitle = "Required — Tap to enable"
                 )
-                
+
                 Spacer(modifier = Modifier.height(12.dp))
-                
+
                 PermissionRow(
                     title = "Overlay",
                     subtitle = "Required — Tap to enable"
                 )
-                
+
                 Spacer(modifier = Modifier.height(32.dp))
-                
+
                 SectionLabel("ABOUT")
-                
+
                 Spacer(modifier = Modifier.height(12.dp))
-                
+
                 AboutSection()
-                
+
                 Spacer(modifier = Modifier.height(32.dp))
             }
         }
-        
+
         SavedToast(
             visible = savedVisible,
-            onDismiss = { savedVisible = false },
+            onDismiss = {
+                savedVisible = false
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -312,7 +341,9 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsHeader(onNavigateBack: () -> Unit) {
+private fun SettingsHeader(
+    onNavigateBack: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -327,7 +358,7 @@ private fun SettingsHeader(onNavigateBack: () -> Unit) {
                 tint = VoidColor.TextSecondary
             )
         }
-        
+
         Text(
             text = "Settings",
             style = TextStyle(
@@ -338,7 +369,7 @@ private fun SettingsHeader(onNavigateBack: () -> Unit) {
             )
         )
     }
-    
+
     Divider(
         modifier = Modifier.fillMaxWidth(),
         thickness = 1.dp,
@@ -368,11 +399,15 @@ private fun ProviderSelectorCard(
     onSelect: (String) -> Unit
 ) {
     val borderColor by animateColorAsState(
-        targetValue = if (isExpanded) VoidColor.BorderGlow else VoidColor.BorderSubtle,
+        targetValue = if (isExpanded) {
+            VoidColor.BorderGlow
+        } else {
+            VoidColor.BorderSubtle
+        },
         animationSpec = tween(200),
         label = "border"
     )
-    
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -389,9 +424,9 @@ private fun ProviderSelectorCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             ProviderDot(provider = selectedProvider)
-            
+
             Spacer(modifier = Modifier.width(12.dp))
-            
+
             Text(
                 text = selectedProvider,
                 style = TextStyle(
@@ -402,39 +437,50 @@ private fun ProviderSelectorCard(
                 ),
                 modifier = Modifier.weight(1f)
             )
-            
+
             val rotationAngle by animateFloatAsState(
                 targetValue = if (isExpanded) 180f else 0f,
                 animationSpec = tween(200),
                 label = "rotation"
             )
-            
+
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = VoidColor.TextDisabled,
-                modifier = Modifier.graphicsLayer(rotationZ = rotationAngle)
+                modifier = Modifier.graphicsLayer(
+                    rotationZ = rotationAngle
+                )
             )
         }
     }
-    
+
     AnimatedVisibility(
         visible = isExpanded,
-        enter = expandVertically() + fadeIn(animationSpec = tween(200)),
-        exit = shrinkVertically() + fadeOut(animationSpec = tween(200))
+        enter = expandVertically() + fadeIn(
+            animationSpec = tween(200)
+        ),
+        exit = shrinkVertically() + fadeOut(
+            animationSpec = tween(200)
+        )
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             color = VoidColor.Void800,
-            border = BorderStroke(1.dp, VoidColor.BorderSubtle)
+            border = BorderStroke(
+                1.dp,
+                VoidColor.BorderSubtle
+            )
         ) {
             Column {
                 UniversalAdapter.AVAILABLE_PROVIDERS.forEach { provider ->
                     ProviderOption(
                         label = provider,
                         isSelected = provider == selectedProvider,
-                        onClick = { onSelect(provider) }
+                        onClick = {
+                            onSelect(provider)
+                        }
                     )
                 }
             }
@@ -453,12 +499,14 @@ private fun ProviderDot(provider: String) {
         "Ollama (Local)" to VoidColor.Cyan,
         "Custom" to VoidColor.Violet
     )
-    
+
     Box(
         modifier = Modifier
             .size(8.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(colors[provider] ?: VoidColor.Violet)
+            .background(
+                colors[provider] ?: VoidColor.Violet
+            )
     )
 }
 
@@ -482,19 +530,23 @@ private fun ProviderOption(
                     .height(16.dp)
                     .background(VoidColor.Violet)
             )
-            
+
             Spacer(modifier = Modifier.width(12.dp))
         } else {
             Spacer(modifier = Modifier.width(15.dp))
         }
-        
+
         Text(
             text = label,
             style = TextStyle(
                 fontFamily = FontFamily.Default,
                 fontWeight = FontWeight(500),
                 fontSize = 14.sp,
-                color = if (isSelected) VoidColor.Violet else VoidColor.TextPrimary
+                color = if (isSelected) {
+                    VoidColor.Violet
+                } else {
+                    VoidColor.TextPrimary
+                }
             )
         )
     }
@@ -507,29 +559,48 @@ fun FloatingLabelTextField(
     label: String,
     isFocused: Boolean,
     isPassword: Boolean = false,
+    showPassword: Boolean = false,
     visible: Boolean = true,
     onTogglePassword: (() -> Unit)? = null
 ) {
     val labelOffset by animateFloatAsState(
-        targetValue = if (isFocused || value.isNotEmpty()) -20f else 0f,
-        animationSpec = spring(stiffness = 300f, dampingRatio = 0.75f),
+        targetValue = if (isFocused || value.isNotEmpty()) {
+            -20f
+        } else {
+            0f
+        },
+        animationSpec = spring(
+            stiffness = 300f,
+            dampingRatio = 0.75f
+        ),
         label = "offset"
     )
-    
+
     val labelScale by animateFloatAsState(
-        targetValue = if (isFocused || value.isNotEmpty()) 0.75f else 1f,
-        animationSpec = spring(stiffness = 300f, dampingRatio = 0.75f),
+        targetValue = if (isFocused || value.isNotEmpty()) {
+            0.75f
+        } else {
+            1f
+        },
+        animationSpec = spring(
+            stiffness = 300f,
+            dampingRatio = 0.75f
+        ),
         label = "scale"
     )
-    
+
     val borderColor by animateColorAsState(
-        targetValue = if (isFocused) VoidColor.Violet else VoidColor.BorderSubtle,
+        targetValue = if (isFocused) {
+            VoidColor.Violet
+        } else {
+            VoidColor.BorderSubtle
+        },
         animationSpec = tween(200),
         label = "border"
     )
-    
+
     if (!visible) return
-    
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -538,7 +609,11 @@ fun FloatingLabelTextField(
         color = VoidColor.Void900,
         border = BorderStroke(1.dp, borderColor)
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = 16.dp, end = 8.dp)
+        ) {
             Text(
                 text = label,
                 style = TextStyle(
@@ -553,35 +628,71 @@ fun FloatingLabelTextField(
                     scaleY = labelScale
                 }
             )
-            
+
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 16.dp, start = 16.dp, end = 16.dp, bottom = 12.dp),
+                    .padding(
+                        top = 16.dp,
+                        end = if (isPassword) 40.dp else 8.dp,
+                        bottom = 12.dp
+                    ),
                 textStyle = TextStyle(
                     fontFamily = FontFamily.Default,
                     fontWeight = FontWeight(400),
                     fontSize = 14.sp,
                     color = VoidColor.TextPrimary
                 ),
-                visualTransformation = if (isPassword && !showPassword) 
-                    PasswordVisualTransformation() else VisualTransformation.None
+                singleLine = true,
+                visualTransformation = if (
+                    isPassword && !showPassword
+                ) {
+                    PasswordVisualTransformation()
+                } else {
+                    VisualTransformation.None
+                }
             )
+
+            if (isPassword && onTogglePassword != null) {
+                IconButton(
+                    onClick = onTogglePassword,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(40.dp)
+                ) {
+                    Icon(
+                        imageVector = if (showPassword) {
+                            Icons.Default.VisibilityOff
+                        } else {
+                            Icons.Default.Visibility
+                        },
+                        contentDescription = if (showPassword) {
+                            "Hide API key"
+                        } else {
+                            "Show API key"
+                        },
+                        tint = VoidColor.TextSecondary
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun TestConnectionButton(
+    selectedProvider: String,
     apiKey: String,
     baseUrl: String,
     model: String,
     onSave: (String, String, String, String) -> Unit
 ) {
-    var testState by remember { mutableStateOf<TestState>(TestState.Idle) }
-    
+    var testState by remember {
+        mutableStateOf<TestState>(TestState.Idle)
+    }
+
     val borderColor by animateColorAsState(
         targetValue = when (testState) {
             is TestState.Idle -> VoidColor.VioletDim
@@ -592,18 +703,23 @@ private fun TestConnectionButton(
         animationSpec = tween(200),
         label = "btn_border"
     )
-    
+
     val textColor = when (testState) {
         is TestState.Idle -> VoidColor.Violet
         is TestState.Loading -> VoidColor.Violet
         is TestState.Success -> VoidColor.Green
         is TestState.Error -> VoidColor.Red
     }
-    
+
     OutlinedButton(
         onClick = {
-            onSave("Groq", baseUrl, apiKey, model)
-            testState = TestState.Success(150)
+            onSave(
+                selectedProvider,
+                baseUrl,
+                apiKey,
+                model
+            )
+            testState = TestState.Success
         },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -612,20 +728,30 @@ private fun TestConnectionButton(
             contentColor = textColor
         )
     ) {
-        when (val state = testState) {
-            is TestState.Idle -> Text("Test Connection")
-            is TestState.Loading -> CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-                color = VoidColor.Violet
-            )
-            is TestState.Success -> {
-                Icon(Icons.Default.Check, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Connected — ${state.ms}ms")
+        when (testState) {
+            is TestState.Idle -> {
+                Text("Save Provider")
             }
+
+            is TestState.Loading -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = VoidColor.Violet
+                )
+            }
+
+            is TestState.Success -> {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Saved")
+            }
+
             is TestState.Error -> {
-                Text("Failed — check key")
+                Text("Could not save")
             }
         }
     }
@@ -634,7 +760,7 @@ private fun TestConnectionButton(
 sealed class TestState {
     data object Idle : TestState()
     data object Loading : TestState()
-    data class Success(val ms: Long) : TestState()
+    data object Success : TestState()
     data class Error(val message: String) : TestState()
 }
 
@@ -650,12 +776,20 @@ private fun SettingsToggleRow(
             .fillMaxWidth()
             .height(64.dp)
             .then(
-                if (onToggle != null) Modifier.clickable { onToggle() }
-                else Modifier
+                if (onToggle != null) {
+                    Modifier.clickable {
+                        onToggle()
+                    }
+                } else {
+                    Modifier
+                }
             ),
         shape = RoundedCornerShape(16.dp),
         color = VoidColor.Void900,
-        border = BorderStroke(1.dp, VoidColor.BorderSubtle)
+        border = BorderStroke(
+            1.dp,
+            VoidColor.BorderSubtle
+        )
     ) {
         Row(
             modifier = Modifier
@@ -669,10 +803,12 @@ private fun SettingsToggleRow(
                 tint = VoidColor.TextSecondary,
                 modifier = Modifier.size(24.dp)
             )
-            
+
             Spacer(modifier = Modifier.width(16.dp))
-            
-            Column(modifier = Modifier.weight(1f)) {
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
                 Text(
                     text = title,
                     style = TextStyle(
@@ -682,6 +818,7 @@ private fun SettingsToggleRow(
                         color = VoidColor.TextPrimary
                     )
                 )
+
                 Text(
                     text = subtitle,
                     style = TextStyle(
@@ -692,10 +829,12 @@ private fun SettingsToggleRow(
                     )
                 )
             }
-            
+
             Switch(
                 checked = enabled,
-                onCheckedChange = { onToggle?.invoke() },
+                onCheckedChange = {
+                    onToggle?.invoke()
+                },
                 enabled = onToggle != null,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = VoidColor.TextPrimary,
@@ -713,15 +852,16 @@ private fun PermissionRow(
     title: String,
     subtitle: String
 ) {
-    val isGranted by remember { mutableStateOf(false) }
-    
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp),
         shape = RoundedCornerShape(16.dp),
         color = VoidColor.Void900,
-        border = BorderStroke(1.dp, VoidColor.BorderSubtle)
+        border = BorderStroke(
+            1.dp,
+            VoidColor.BorderSubtle
+        )
     ) {
         Row(
             modifier = Modifier
@@ -733,7 +873,9 @@ private fun PermissionRow(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(VoidColor.Red.copy(alpha = 0.12f)),
+                    .background(
+                        VoidColor.Red.copy(alpha = 0.12f)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -743,10 +885,12 @@ private fun PermissionRow(
                     modifier = Modifier.size(20.dp)
                 )
             }
-            
+
             Spacer(modifier = Modifier.width(16.dp))
-            
-            Column(modifier = Modifier.weight(1f)) {
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
                 Text(
                     text = title,
                     style = TextStyle(
@@ -756,6 +900,7 @@ private fun PermissionRow(
                         color = VoidColor.TextPrimary
                     )
                 )
+
                 Text(
                     text = subtitle,
                     style = TextStyle(
@@ -766,7 +911,7 @@ private fun PermissionRow(
                     )
                 )
             }
-            
+
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
@@ -782,16 +927,43 @@ private fun AboutSection() {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = VoidColor.Void900,
-        border = BorderStroke(1.dp, VoidColor.BorderSubtle)
+        border = BorderStroke(
+            1.dp,
+            VoidColor.BorderSubtle
+        )
     ) {
         Column {
-            AboutRow(title = "Version", value = "M1.0 (build 1)")
-            Divider(thickness = 1.dp, color = VoidColor.BorderSubtle)
-            AboutRow(title = "License", value = "MIT Open Source")
-            Divider(thickness = 1.dp, color = VoidColor.BorderSubtle)
-            AboutRow(title = "GitHub", value = "tokenarc/open-jarvis", isLink = true)
-            Divider(thickness = 1.dp, color = VoidColor.BorderSubtle)
-            
+            AboutRow(
+                title = "Version",
+                value = "M1.0 (build 1)"
+            )
+
+            Divider(
+                thickness = 1.dp,
+                color = VoidColor.BorderSubtle
+            )
+
+            AboutRow(
+                title = "License",
+                value = "MIT Open Source"
+            )
+
+            Divider(
+                thickness = 1.dp,
+                color = VoidColor.BorderSubtle
+            )
+
+            AboutRow(
+                title = "GitHub",
+                value = "tokenarc/open-jarvis",
+                isLink = true
+            )
+
+            Divider(
+                thickness = 1.dp,
+                color = VoidColor.BorderSubtle
+            )
+
             Text(
                 text = "Built on Android · From Termux with love",
                 style = TextStyle(
@@ -829,14 +1001,18 @@ private fun AboutRow(
                 color = VoidColor.TextSecondary
             )
         )
-        
+
         Text(
             text = value,
             style = TextStyle(
                 fontFamily = FontFamily.Default,
                 fontWeight = FontWeight(400),
                 fontSize = 14.sp,
-                color = if (isLink) VoidColor.Violet else VoidColor.TextPrimary
+                color = if (isLink) {
+                    VoidColor.Violet
+                } else {
+                    VoidColor.TextPrimary
+                }
             )
         )
     }
@@ -854,7 +1030,7 @@ private fun SavedToast(
             onDismiss()
         }
     }
-    
+
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically { 40 } + fadeIn(),
@@ -864,7 +1040,10 @@ private fun SavedToast(
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = VoidColor.Void800,
-            border = BorderStroke(1.dp, VoidColor.Green.copy(alpha = 0.25f))
+            border = BorderStroke(
+                1.dp,
+                VoidColor.Green.copy(alpha = 0.25f)
+            )
         ) {
             Text(
                 text = "✓ saved",
@@ -874,7 +1053,10 @@ private fun SavedToast(
                     fontSize = 12.sp,
                     color = VoidColor.Green
                 ),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                modifier = Modifier.padding(
+                    horizontal = 16.dp,
+                    vertical = 8.dp
+                )
             )
         }
     }
