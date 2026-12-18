@@ -1,14 +1,12 @@
+
 package com.openjarvis.ui.overlay
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pointerInput
 import androidx.compose.foundation.shape.CircleShape
@@ -22,7 +20,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -63,14 +60,17 @@ fun FloatingOverlayWidget(
     var commandText by remember { mutableStateOf("") }
     var hasAnimatedOnce by remember { mutableStateOf(false) }
     var placeholderText by remember { mutableStateOf("") }
-    var isRecording by remember { mutableStateOf(false) }
 
-    val voiceState by voiceManager?.state?.collectAsState() ?: remember { mutableStateOf(VoiceState.Idle) }
+    val voiceState by (
+        voiceManager?.state?.collectAsState()
+            ?: remember { mutableStateOf<VoiceState>(VoiceState.Idle) }
+    )
 
     LaunchedEffect(isExpanded) {
         if (isExpanded && !hasAnimatedOnce) {
             hasAnimatedOnce = true
             val full = "command..."
+
             for (char in full) {
                 placeholderText += char
                 delay(30)
@@ -78,11 +78,8 @@ fun FloatingOverlayWidget(
         }
     }
 
-    // Update recording state from voice state
     LaunchedEffect(voiceState) {
-        isRecording = voiceState is VoiceState.Recording
         if (voiceState is VoiceState.Result) {
-            // Auto-fill transcribed text
             commandText = (voiceState as VoiceState.Result).text
         }
     }
@@ -101,19 +98,17 @@ fun FloatingOverlayWidget(
                         stiffness = 260f,
                         dampingRatio = 0.8f
                     )
-                ) + fadeIn(animationSpec = tween(150, delayMillis = 240)))
+                ) + fadeIn(tween(150, delayMillis = 240)))
             } else {
                 (shrinkHorizontally(
                     animationSpec = spring(
-                        stiffness = Spring.StiffnessMedium,
-                        dampingRatio = 0.8f
+                        stiffness = Spring.StiffnessMedium
                     )
                 ) + shrinkVertically(
                     animationSpec = spring(
-                        stiffness = Spring.StiffnessMedium,
-                        dampingRatio = 0.8f
+                        stiffness = Spring.StiffnessMedium
                     )
-                ) + fadeOut(animationSpec = tween(100)))
+                ) + fadeOut(tween(100)))
             }
         },
         label = "overlay_expand"
@@ -122,7 +117,6 @@ fun FloatingOverlayWidget(
             ExpandedOverlay(
                 agentState = agentState,
                 voiceState = voiceState,
-                voiceManager = voiceManager,
                 commandText = commandText,
                 onCommandTextChange = { commandText = it },
                 placeholderText = placeholderText,
@@ -130,13 +124,11 @@ fun FloatingOverlayWidget(
                 suggestions = suggestions,
                 onSend = {
                     if (commandText.isNotBlank()) {
-                        onCommand(commandText)
+                        onCommand(commandText.trim())
                         commandText = ""
                     }
                 },
-                onSuggestionClick = { suggestion ->
-                    commandText = suggestion
-                },
+                onSuggestionClick = { commandText = it },
                 onVoicePressStart = {
                     voiceManager?.startListening()
                 },
@@ -147,6 +139,7 @@ fun FloatingOverlayWidget(
                     }
                 },
                 onCollapse = {
+                    voiceManager?.stopListening()
                     voiceManager?.stopSpeaking()
                     isExpanded = false
                     onCollapse()
@@ -169,27 +162,26 @@ private fun CollapsedPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var glowAlpha by remember { mutableFloatStateOf(0.15f) }
+    val infiniteTransition = rememberInfiniteTransition(label = "pill")
 
-    LaunchedEffect(Unit) {
-        infiniteTransition.animateFloat(
-            initialValue = 0.15f,
-            targetValue = 0.45f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(3000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            )
-        ) { glowAlpha = this }
-    }
+    val glowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.15f,
+        targetValue = 0.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow"
+    )
 
-    val statusScale by rememberInfiniteTransition(label = "status").animateFloat(
+    val statusScale by infiniteTransition.animateFloat(
         initialValue = 0.75f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(2000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "scale"
+        label = "status_scale"
     )
 
     val statusColor = when (agentState) {
@@ -210,43 +202,44 @@ private fun CollapsedPill(
         color = VoidColor.Void900.copy(alpha = 0.95f),
         tonalElevation = 0.dp
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRoundRect(
-                color = VoidColor.Violet.copy(alpha = glowAlpha),
-                style = Stroke(width = 1.dp.toPx()),
-                cornerRadius = CornerRadius(999.dp.toPx())
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .scale(statusScale),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawCircle(color = statusColor)
-                }
+        Box {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRoundRect(
+                    color = VoidColor.Violet.copy(alpha = glowAlpha),
+                    style = Stroke(width = 1.dp.toPx()),
+                    cornerRadius = CornerRadius(999.dp.toPx())
+                )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .scale(statusScale),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(color = statusColor)
+                    }
+                }
 
-            Text(
-                text = "JARVIS",
-                style = TextStyle(
-                    fontFamily = FontFamily.Default,
-                    fontWeight = FontWeight(600),
-                    fontSize = 11.sp,
-                    letterSpacing = 4.sp,
-                    color = VoidColor.TextDisabled
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Text(
+                    text = "I.R.I.S.",
+                    style = TextStyle(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        letterSpacing = 3.sp,
+                        color = VoidColor.TextPrimary
+                    )
                 )
-            )
+            }
         }
     }
 }
@@ -255,14 +248,13 @@ private fun CollapsedPill(
 private fun ExpandedOverlay(
     agentState: AgentState,
     voiceState: VoiceState,
-    voiceManager: VoiceManager?,
     commandText: String,
     onCommandTextChange: (String) -> Unit,
     placeholderText: String,
     recentTasks: List<TaskNode>,
-    suggestions: List<String> = emptyList(),
+    suggestions: List<String>,
     onSend: () -> Unit,
-    onSuggestionClick: (String) -> Unit = {},
+    onSuggestionClick: (String) -> Unit,
     onVoicePressStart: () -> Unit,
     onVoicePressEnd: () -> Unit,
     onCollapse: () -> Unit,
@@ -276,12 +268,16 @@ private fun ExpandedOverlay(
     }
 
     LaunchedEffect(agentState) {
-        if (agentState is AgentState.Done) {
-            delay(2000)
-            onCollapse()
-        } else if (agentState is AgentState.Error) {
-            delay(4000)
-            onCollapse()
+        when (agentState) {
+            is AgentState.Done -> {
+                delay(2000)
+                onCollapse()
+            }
+            is AgentState.Error -> {
+                delay(4000)
+                onCollapse()
+            }
+            else -> Unit
         }
     }
 
@@ -289,7 +285,10 @@ private fun ExpandedOverlay(
         modifier = modifier
             .fillMaxWidth()
             .wrapContentHeight(),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        shape = RoundedCornerShape(
+            topStart = 20.dp,
+            topEnd = 20.dp
+        ),
         color = VoidColor.Void900,
         tonalElevation = 0.dp
     ) {
@@ -308,9 +307,7 @@ private fun ExpandedOverlay(
                     .background(VoidColor.Violet.copy(alpha = 0.2f))
             )
 
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -319,21 +316,19 @@ private fun ExpandedOverlay(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatusOrb(state = agentState)
                         Spacer(modifier = Modifier.width(8.dp))
+
                         Text(
-                            text = "JARVIS",
-                            style = TextStyle(
-                                fontFamily = FontFamily.Default,
-                                fontWeight = FontWeight(600),
-                                fontSize = 12.sp,
-                                color = VoidColor.TextPrimary
-                            )
+                            text = "I.R.I.S.",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = VoidColor.TextPrimary
                         )
                     }
 
                     IconButton(onClick = onCollapse) {
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Collapse",
+                            contentDescription = "Recolher",
                             tint = VoidColor.TextDisabled
                         )
                     }
@@ -341,12 +336,13 @@ private fun ExpandedOverlay(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                StatusLine(state = agentState, stepText = stepText)
+                StatusLine(
+                    state = agentState,
+                    stepText = stepText
+                )
 
                 Spacer(modifier = Modifier.height(12.dp))
-
                 DividerLine()
-
                 Spacer(modifier = Modifier.height(12.dp))
 
                 if (suggestions.isNotEmpty() && agentState is AgentState.Idle) {
@@ -368,9 +364,7 @@ private fun ExpandedOverlay(
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
-
                 DividerLine()
-
                 Spacer(modifier = Modifier.height(12.dp))
 
                 TaskLogWidget(tasks = recentTasks.take(3))
@@ -403,8 +397,7 @@ private fun StatusOrb(state: AgentState) {
     Box(
         modifier = Modifier
             .size(8.dp)
-            .scale(scale),
-        contentAlignment = Alignment.Center
+            .scale(scale)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(color = color)
@@ -413,16 +406,20 @@ private fun StatusOrb(state: AgentState) {
 }
 
 @Composable
-private fun StatusLine(state: AgentState, stepText: String) {
-    val cursorAlpha by rememberInfiniteTransition(label = "cursor").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "cursor_alpha"
-    )
+private fun StatusLine(
+    state: AgentState,
+    stepText: String
+) {
+    val cursorAlpha by rememberInfiniteTransition(label = "cursor")
+        .animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "cursor_alpha"
+        )
 
     val textColor = when (state) {
         is AgentState.Idle -> VoidColor.TextDisabled
@@ -439,15 +436,15 @@ private fun StatusLine(state: AgentState, stepText: String) {
             text = when (state) {
                 is AgentState.Idle -> "_ ready for command"
                 is AgentState.Running -> "◉ $stepText"
-                is AgentState.Done -> "✓ done in ${stepText}"
+                is AgentState.Done -> "✓ $stepText"
                 is AgentState.Error -> "✗ $stepText"
-                else -> ""
             },
             style = TextStyle(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
                 color = textColor
-            )
+            ),
+            maxLines = 1
         )
 
         if (state is AgentState.Idle) {
@@ -455,7 +452,9 @@ private fun StatusLine(state: AgentState, stepText: String) {
                 modifier = Modifier
                     .width(1.dp)
                     .height(12.dp)
-                    .background(VoidColor.TextDisabled.copy(alpha = cursorAlpha))
+                    .background(
+                        VoidColor.TextDisabled.copy(alpha = cursorAlpha)
+                    )
             )
         }
     }
@@ -476,21 +475,27 @@ private fun InputRowWithVoice(
 
     val scale by animateFloatAsState(
         targetValue = if (isRecording) 1.15f else 1f,
-        animationSpec = spring(stiffness = 400f, dampingRatio = 0.5f)
+        animationSpec = spring(
+            stiffness = 400f,
+            dampingRatio = 0.5f
+        ),
+        label = "mic_scale"
     )
 
     val glowAlpha by animateFloatAsState(
         targetValue = if (isRecording) 0.6f else 0f,
-        animationSpec = tween(200)
+        animationSpec = tween(200),
+        label = "mic_glow"
     )
 
     val bgColor by animateColorAsState(
         targetValue = when {
             isRecording -> VoidColor.Red
             isTranscribing -> VoidColor.Amber
-            else -> VoidColor.Void700
+            else -> VoidColor.Void800
         },
-        animationSpec = tween(200)
+        animationSpec = tween(200),
+        label = "mic_color"
     )
 
     Row(
@@ -499,7 +504,6 @@ private fun InputRowWithVoice(
             .height(56.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Voice button
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -534,7 +538,7 @@ private fun InputRowWithVoice(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Mic,
-                        contentDescription = "Voice input",
+                        contentDescription = "Entrada de voz",
                         tint = Color.White,
                         modifier = Modifier
                             .padding(8.dp)
@@ -548,11 +552,9 @@ private fun InputRowWithVoice(
 
         Text(
             text = "›",
-            style = TextStyle(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 18.sp,
-                color = VoidColor.Violet
-            )
+            fontFamily = FontFamily.Monospace,
+            fontSize = 18.sp,
+            color = VoidColor.Violet
         )
 
         Spacer(modifier = Modifier.width(8.dp))
@@ -572,17 +574,17 @@ private fun InputRowWithVoice(
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Send
             ),
-            keyboardActions = KeyboardActions(onSend = { onSend() }),
+            keyboardActions = KeyboardActions(
+                onSend = { onSend() }
+            ),
             decorationBox = { innerTextField ->
                 Box {
                     if (commandText.isEmpty()) {
                         Text(
                             text = placeholderText,
-                            style = TextStyle(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 14.sp,
-                                color = VoidColor.TextDisabled.copy(alpha = 0.5f)
-                            )
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp,
+                            color = VoidColor.TextDisabled.copy(alpha = 0.5f)
                         )
                     }
                     innerTextField()
@@ -592,18 +594,20 @@ private fun InputRowWithVoice(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        val sendButtonColor = if (commandText.isEmpty()) VoidColor.Void700 else VoidColor.Violet
-
         Surface(
             modifier = Modifier.size(36.dp),
             shape = RoundedCornerShape(8.dp),
-            color = sendButtonColor,
+            color = if (commandText.isEmpty()) {
+                VoidColor.Void800
+            } else {
+                VoidColor.Violet
+            },
             onClick = onSend
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowUp,
-                    contentDescription = "Send",
+                    contentDescription = "Enviar comando",
                     tint = Color.White,
                     modifier = Modifier.size(16.dp)
                 )
@@ -614,21 +618,22 @@ private fun InputRowWithVoice(
 
 @Composable
 private fun DividerLine() {
-    Divider(
-        modifier = Modifier.fillMaxWidth(),
-        thickness = 1.dp,
-        color = VoidColor.Void600
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(VoidColor.Void600)
     )
 }
 
 @Composable
 private fun TaskLogWidget(tasks: List<TaskNode>) {
-    Column(modifier = Modifier.heightIn(max = 80.dp)) {
+    Column(modifier = Modifier.heightIn(max = 100.dp)) {
         tasks.forEachIndexed { index, task ->
             var visible by remember { mutableStateOf(false) }
 
-            LaunchedEffect(Unit) {
-                delay((index * 80).toLong())
+            LaunchedEffect(index) {
+                delay(index * 80L)
                 visible = true
             }
 
@@ -640,16 +645,18 @@ private fun TaskLogWidget(tasks: List<TaskNode>) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(32.dp)
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
                             .size(6.dp)
                             .background(
-                                color = if (task.result.contains("Error") || task.result.contains("Failed"))
-                                    VoidColor.Red else VoidColor.Green,
-                                shape = RoundedCornerShape(3.dp)
+                                color = if (
+                                    task.result.contains("Error", true) ||
+                                    task.result.contains("Failed", true)
+                                ) VoidColor.Red else VoidColor.Green,
+                                shape = CircleShape
                             )
                     )
 
@@ -657,6 +664,7 @@ private fun TaskLogWidget(tasks: List<TaskNode>) {
 
                     Text(
                         text = task.command,
+                        modifier = Modifier.weight(1f),
                         style = TextStyle(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
@@ -665,15 +673,10 @@ private fun TaskLogWidget(tasks: List<TaskNode>) {
                         maxLines = 1
                     )
 
-                    Spacer(modifier = Modifier.weight(1f))
-
                     Text(
                         text = formatRelativeTime(task.timestamp),
-                        style = TextStyle(
-                            fontFamily = FontFamily.Default,
-                            fontSize = 10.sp,
-                            color = VoidColor.TextDisabled
-                        )
+                        fontSize = 10.sp,
+                        color = VoidColor.TextDisabled
                     )
                 }
             }
@@ -682,8 +685,9 @@ private fun TaskLogWidget(tasks: List<TaskNode>) {
 }
 
 private fun formatRelativeTime(timestamp: Long): String {
-    val diff = System.currentTimeMillis() - timestamp
+    val diff = (System.currentTimeMillis() - timestamp).coerceAtLeast(0)
     val minutes = diff / 60000
+
     return when {
         minutes < 1 -> "now"
         minutes < 60 -> "${minutes}m"
@@ -703,24 +707,25 @@ private fun SuggestionChips(
         suggestions.forEachIndexed { index, suggestion ->
             var visible by remember { mutableStateOf(false) }
 
-            LaunchedEffect(Unit) {
+            LaunchedEffect(index) {
                 delay(index * 60L)
                 visible = true
             }
 
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(animationSpec = tween(200)) + 
-                        slideInHorizontally(
-                            initialOffsetX = { -it },
-                            animationSpec = tween(200)
-                        )
+                enter = fadeIn(tween(200)) +
+                    slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(200)
+                    )
             ) {
                 Surface(
-                    modifier = Modifier
-                        .clickable { onSuggestionClick(suggestion) },
+                    modifier = Modifier.clickable {
+                        onSuggestionClick(suggestion)
+                    },
                     shape = RoundedCornerShape(16.dp),
-                    color = VoidColor.Void700
+                    color = VoidColor.Void800
                 ) {
                     Text(
                         text = suggestion,
