@@ -1,10 +1,10 @@
+
 package com.openjarvis.ui.dashboard
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -21,13 +21,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openjarvis.graphify.GraphifyRepository
@@ -44,22 +46,36 @@ fun DashboardScreen(
     graphifyRepo: GraphifyRepository,
     modifier: Modifier = Modifier
 ) {
-    var recentTasks by remember { mutableStateOf<List<TaskNode>>(emptyList()) }
-    var mostUsedApps by remember { mutableStateOf<List<AppNode>>(emptyList()) }
-    var isSystemActive by remember { mutableStateOf(true) }
-    
-    var heroAlpha by remember { mutableFloatStateOf(0f) }
-    var statsAlpha by remember { mutableFloatStateOf(0f) }
-    var tasksAlpha by remember { mutableFloatStateOf(0f) }
-    var appsAlpha by remember { mutableFloatStateOf(0f) }
-    
+    var recentTasks by remember {
+        mutableStateOf<List<TaskNode>>(emptyList())
+    }
+
+    var mostUsedApps by remember {
+        mutableStateOf<List<AppNode>>(emptyList())
+    }
+
+    var isSystemActive by remember {
+        mutableStateOf(true)
+    }
+
+    var statsAlpha by remember {
+        mutableFloatStateOf(0f)
+    }
+
+    var tasksAlpha by remember {
+        mutableFloatStateOf(0f)
+    }
+
+    var appsAlpha by remember {
+        mutableFloatStateOf(0f)
+    }
+
     LaunchedEffect(Unit) {
         recentTasks = graphifyRepo.getRecentTasks(10)
         mostUsedApps = graphifyRepo.getMostUsedApps(4)
     }
-    
+
     LaunchedEffect(Unit) {
-        heroAlpha = 1f
         delay(150)
         statsAlpha = 1f
         delay(150)
@@ -67,16 +83,16 @@ fun DashboardScreen(
         delay(200)
         appsAlpha = 1f
     }
-    
+
     val scrollState = rememberScrollState()
-    
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(VoidColor.Void950)
     ) {
         OrbBackground()
-        
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -85,24 +101,40 @@ fun DashboardScreen(
                 .padding(horizontal = 24.dp)
         ) {
             Spacer(modifier = Modifier.height(56.dp))
-            
-            HeroSection(isSystemActive = isSystemActive)
-            
+
+            HeroSection(
+                isSystemActive = isSystemActive,
+                onActivate = {
+                    onStartOverlay()
+                    isSystemActive = true
+                }
+            )
+
             Spacer(modifier = Modifier.height(16.dp))
-            
-            StatsRow(tasks = recentTasks, alpha = statsAlpha)
-            
+
+            StatsRow(
+                tasks = recentTasks,
+                apps = mostUsedApps,
+                alpha = statsAlpha
+            )
+
             Spacer(modifier = Modifier.height(24.dp))
-            
-            RecentTasksSection(tasks = recentTasks, alpha = tasksAlpha)
-            
+
+            RecentTasksSection(
+                tasks = recentTasks,
+                alpha = tasksAlpha
+            )
+
             Spacer(modifier = Modifier.height(24.dp))
-            
-            QuickAppsSection(apps = mostUsedApps, alpha = appsAlpha)
-            
-            Spacer(modifier = Modifier.height(32.dp))
+
+            QuickAppsSection(
+                apps = mostUsedApps,
+                alpha = appsAlpha
+            )
+
+            Spacer(modifier = Modifier.height(100.dp))
         }
-        
+
         BottomNavBar(
             onSettingsClick = onOpenSettings,
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -112,20 +144,31 @@ fun DashboardScreen(
 
 @Composable
 private fun OrbBackground() {
-    val infiniteTransition = rememberInfiniteTransition(label = "orb")
-    
+    val infiniteTransition = rememberInfiniteTransition(
+        label = "orb"
+    )
+
     val offsetY by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = -20f,
         animationSpec = infiniteRepeatable(
-            animation = tween(8000, easing = FastOutSlowInEasing),
+            animation = tween(
+                8000,
+                easing = FastOutSlowInEasing
+            ),
             repeatMode = RepeatMode.Reverse
         ),
         label = "orb_y"
     )
-    
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val center = Offset(size.width / 2, 200.dp.toPx() + offsetY.dp.toPx())
+
+    Canvas(
+        modifier = Modifier.fillMaxSize()
+    ) {
+        val center = Offset(
+            size.width / 2,
+            200.dp.toPx() + offsetY.dp.toPx()
+        )
+
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -142,12 +185,18 @@ private fun OrbBackground() {
 }
 
 @Composable
-private fun HeroSection(isSystemActive: Boolean) {
+private fun HeroSection(
+    isSystemActive: Boolean,
+    onActivate: () -> Unit
+) {
     Column {
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = VoidColor.Void800,
-            border = androidx.compose.foundation.BorderStroke(1.dp, VoidColor.BorderGlow)
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                VoidColor.BorderGlow
+            )
         ) {
             Text(
                 text = "AI AGENT v0.1",
@@ -158,26 +207,40 @@ private fun HeroSection(isSystemActive: Boolean) {
                     letterSpacing = 4.sp,
                     color = VoidColor.Violet
                 ),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                modifier = Modifier.padding(
+                    horizontal = 12.dp,
+                    vertical = 6.dp
+                )
             )
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         val annotatedText = buildAnnotatedString {
-            withStyle(androidx.compose.ui.text.SpanStyle(color = VoidColor.TextPrimary)) {
+            withStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    color = VoidColor.TextPrimary
+                )
+            ) {
                 append("OPEN")
             }
+
             append(" ")
-            withStyle(androidx.compose.ui.text.SpanStyle(
-                brush = Brush.linearGradient(
-                    colors = listOf(VoidColor.Violet, VoidColor.Cyan)
+
+            withStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            VoidColor.Violet,
+                            VoidColor.Cyan
+                        )
+                    )
                 )
-            )) {
+            ) {
                 append("JARVIS")
             }
         }
-        
+
         Text(
             text = annotatedText,
             style = TextStyle(
@@ -187,7 +250,7 @@ private fun HeroSection(isSystemActive: Boolean) {
                 letterSpacing = (-0.5).sp
             )
         )
-        
+
         Text(
             text = "Your device. Your commands.",
             style = TextStyle(
@@ -197,66 +260,97 @@ private fun HeroSection(isSystemActive: Boolean) {
                 color = VoidColor.TextDisabled
             )
         )
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
-        StatusBadge(isActive = isSystemActive)
+
+        StatusBadge(
+            isActive = isSystemActive,
+            onClick = onActivate
+        )
     }
 }
 
 @Composable
-private fun StatusBadge(isActive: Boolean) {
-    val infiniteTransition = rememberInfiniteTransition(label = "badge")
-    
+private fun StatusBadge(
+    isActive: Boolean,
+    onClick: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(
+        label = "badge"
+    )
+
     val dotScale by infiniteTransition.animateFloat(
         initialValue = 0.7f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
+            animation = tween(
+                1500,
+                easing = FastOutSlowInEasing
+            ),
             repeatMode = RepeatMode.Reverse
         ),
         label = "dot_scale"
     )
-    
-    val (bgColor, borderColor, textColor, dotColor) = if (isActive) {
-        listOf(
-            VoidColor.Green.copy(alpha = 0.08f),
-            VoidColor.Green.copy(alpha = 0.25f),
-            VoidColor.Green,
-            VoidColor.Green
-        )
+
+    val bgColor = if (isActive) {
+        VoidColor.Green.copy(alpha = 0.08f)
     } else {
-        listOf(
-            VoidColor.Red.copy(alpha = 0.08f),
-            VoidColor.Red.copy(alpha = 0.25f),
-            VoidColor.Red,
-            VoidColor.Red
-        )
+        VoidColor.Red.copy(alpha = 0.08f)
     }
-    
+
+    val borderColor = if (isActive) {
+        VoidColor.Green.copy(alpha = 0.25f)
+    } else {
+        VoidColor.Red.copy(alpha = 0.25f)
+    }
+
+    val textColor = if (isActive) {
+        VoidColor.Green
+    } else {
+        VoidColor.Red
+    }
+
     Surface(
+        modifier = Modifier.clickable(
+            onClick = onClick
+        ),
         shape = RoundedCornerShape(999.dp),
         color = bgColor,
-        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor)
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            borderColor
+        )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(
+                horizontal = 12.dp,
+                vertical = 8.dp
+            ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
-                    .scale(if (isActive) dotScale else 1f)
+                    .graphicsLayer {
+                        scaleX = if (isActive) dotScale else 1f
+                        scaleY = if (isActive) dotScale else 1f
+                    }
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawCircle(color = dotColor)
+                Canvas(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    drawCircle(color = textColor)
                 }
             }
-            
+
             Spacer(modifier = Modifier.width(8.dp))
-            
+
             Text(
-                text = if (isActive) "System Active" else "Tap to Activate",
+                text = if (isActive) {
+                    "System Active"
+                } else {
+                    "Tap to Activate"
+                },
                 style = TextStyle(
                     fontFamily = FontFamily.Default,
                     fontWeight = FontWeight(500),
@@ -269,14 +363,25 @@ private fun StatusBadge(isActive: Boolean) {
 }
 
 @Composable
-private fun StatsRow(tasks: List<TaskNode>, alpha: Float) {
+private fun StatsRow(
+    tasks: List<TaskNode>,
+    apps: List<AppNode>,
+    alpha: Float
+) {
     val animatedCount by animateIntAsState(
         targetValue = tasks.size.coerceAtLeast(0),
-        animationSpec = tween(500, easing = EaseOutQuart),
+        animationSpec = tween(
+            500,
+            easing = EaseOutQuart
+        ),
         label = "count"
     )
-    
-    Column(alpha = alpha) {
+
+    Column(
+        modifier = Modifier.graphicsLayer {
+            this.alpha = alpha
+        }
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -286,11 +391,13 @@ private fun StatsRow(tasks: List<TaskNode>, alpha: Float) {
                 label = "Tasks Done",
                 modifier = Modifier.weight(1f)
             )
+
             StatCard(
-                count = 0,
+                count = apps.size,
                 label = "Apps Used",
                 modifier = Modifier.weight(1f)
             )
+
             StatCard(
                 count = 0,
                 label = "Patterns",
@@ -301,12 +408,19 @@ private fun StatsRow(tasks: List<TaskNode>, alpha: Float) {
 }
 
 @Composable
-private fun StatCard(count: Int, label: String, modifier: Modifier = Modifier) {
+private fun StatCard(
+    count: Int,
+    label: String,
+    modifier: Modifier = Modifier
+) {
     Surface(
         modifier = modifier.height(72.dp),
         shape = RoundedCornerShape(14.dp),
         color = VoidColor.Void800,
-        border = androidx.compose.foundation.BorderStroke(1.dp, VoidColor.BorderSubtle)
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            VoidColor.BorderSubtle
+        )
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -321,6 +435,7 @@ private fun StatCard(count: Int, label: String, modifier: Modifier = Modifier) {
                     color = VoidColor.TextPrimary
                 )
             )
+
             Text(
                 text = label,
                 style = TextStyle(
@@ -335,8 +450,15 @@ private fun StatCard(count: Int, label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RecentTasksSection(tasks: List<TaskNode>, alpha: Float) {
-    Column(alpha = alpha) {
+private fun RecentTasksSection(
+    tasks: List<TaskNode>,
+    alpha: Float
+) {
+    Column(
+        modifier = Modifier.graphicsLayer {
+            this.alpha = alpha
+        }
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -351,6 +473,7 @@ private fun RecentTasksSection(tasks: List<TaskNode>, alpha: Float) {
                     color = VoidColor.TextDisabled
                 )
             )
+
             Text(
                 text = "see all →",
                 style = TextStyle(
@@ -361,9 +484,9 @@ private fun RecentTasksSection(tasks: List<TaskNode>, alpha: Float) {
                 )
             )
         }
-        
+
         Spacer(modifier = Modifier.height(12.dp))
-        
+
         if (tasks.isEmpty()) {
             Text(
                 text = "No tasks yet. Try opening an app!",
@@ -375,7 +498,7 @@ private fun RecentTasksSection(tasks: List<TaskNode>, alpha: Float) {
                 )
             )
         } else {
-            tasks.take(5).forEachIndexed { index, task ->
+            tasks.take(5).forEach { task ->
                 TaskCard(task = task)
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -385,28 +508,47 @@ private fun RecentTasksSection(tasks: List<TaskNode>, alpha: Float) {
 
 @Composable
 private fun TaskCard(task: TaskNode) {
-    val isSuccess = task.result.contains("Opened") || task.result.contains("Success")
-    val outcomeColor = if (isSuccess) VoidColor.Green else VoidColor.Red
-    
+    val isSuccess = task.result.contains(
+        "Opened",
+        ignoreCase = true
+    ) || task.result.contains(
+        "Success",
+        ignoreCase = true
+    )
+
+    val outcomeColor = if (isSuccess) {
+        VoidColor.Green
+    } else {
+        VoidColor.Red
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .height(72.dp),
         shape = RoundedCornerShape(16.dp),
         color = VoidColor.Void900,
-        border = androidx.compose.foundation.BorderStroke(1.dp, VoidColor.BorderSubtle)
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            VoidColor.BorderSubtle
+        )
     ) {
-        Row(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxSize()
+        ) {
             Box(
                 modifier = Modifier
                     .width(4.dp)
                     .fillMaxHeight()
                     .background(
                         color = outcomeColor,
-                        shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)
+                        shape = RoundedCornerShape(
+                            topStart = 16.dp,
+                            bottomStart = 16.dp
+                        )
                     )
             )
-            
+
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -427,7 +569,7 @@ private fun TaskCard(task: TaskNode) {
                         maxLines = 1,
                         modifier = Modifier.weight(1f)
                     )
-                    
+
                     Text(
                         text = formatRelativeTime(task.timestamp),
                         style = TextStyle(
@@ -437,14 +579,16 @@ private fun TaskCard(task: TaskNode) {
                         )
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
-                Row(verticalAlignment = Alignment.CenterVertically) {
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     AppInitialBadge(label = task.command)
-                    
+
                     Spacer(modifier = Modifier.width(8.dp))
-                    
+
                     Text(
                         text = "System App",
                         style = TextStyle(
@@ -453,12 +597,12 @@ private fun TaskCard(task: TaskNode) {
                             color = VoidColor.TextDisabled
                         )
                     )
-                    
+
                     Spacer(modifier = Modifier.weight(1f))
-                    
+
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = VoidColor.Green.copy(alpha = 0.12f)
+                        color = outcomeColor.copy(alpha = 0.12f)
                     ) {
                         Text(
                             text = if (isSuccess) "done" else "failed",
@@ -468,7 +612,10 @@ private fun TaskCard(task: TaskNode) {
                                 fontSize = 10.sp,
                                 color = outcomeColor
                             ),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(
+                                horizontal = 8.dp,
+                                vertical = 4.dp
+                            )
                         )
                     }
                 }
@@ -479,11 +626,17 @@ private fun TaskCard(task: TaskNode) {
 
 @Composable
 private fun AppInitialBadge(label: String) {
-    val colors = listOf(VoidColor.Violet, VoidColor.Cyan, VoidColor.Green, VoidColor.Amber)
+    val colors = listOf(
+        VoidColor.Violet,
+        VoidColor.Cyan,
+        VoidColor.Green,
+        VoidColor.Amber
+    )
+
     val colorIndex = label.hashCode().mod(colors.size)
     val bgColor = colors[colorIndex]
-    val initial = label.firstOrNull()?.uppercaseChar() ?: 'J'
-    
+    val initial = label.firstOrNull()?.uppercaseChar() ?: 'I'
+
     Box(
         modifier = Modifier
             .size(16.dp)
@@ -504,8 +657,15 @@ private fun AppInitialBadge(label: String) {
 }
 
 @Composable
-private fun QuickAppsSection(apps: List<AppNode>, alpha: Float) {
-    Column(alpha = alpha) {
+private fun QuickAppsSection(
+    apps: List<AppNode>,
+    alpha: Float
+) {
+    Column(
+        modifier = Modifier.graphicsLayer {
+            this.alpha = alpha
+        }
+    ) {
         Text(
             text = "QUICK APPS",
             style = TextStyle(
@@ -516,17 +676,29 @@ private fun QuickAppsSection(apps: List<AppNode>, alpha: Float) {
                 color = VoidColor.TextDisabled
             )
         )
-        
+
         Spacer(modifier = Modifier.height(10.dp))
-        
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.height(220.dp)
-        ) {
-            items(apps.ifEmpty { emptyList() }) { app ->
-                AppTile(app = app)
+
+        if (apps.isEmpty()) {
+            Text(
+                text = "Your frequently used apps will appear here.",
+                style = TextStyle(
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight(400),
+                    fontSize = 13.sp,
+                    color = VoidColor.TextDisabled
+                )
+            )
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.height(220.dp)
+            ) {
+                items(apps) { app ->
+                    AppTile(app = app)
+                }
             }
         }
     }
@@ -536,11 +708,14 @@ private fun QuickAppsSection(apps: List<AppNode>, alpha: Float) {
 private fun AppTile(app: AppNode) {
     Surface(
         modifier = Modifier
-            .aspectRatio(1f)
+            .fillMaxWidth()
             .height(100.dp),
         shape = RoundedCornerShape(20.dp),
         color = VoidColor.Void900,
-        border = androidx.compose.foundation.BorderStroke(1.dp, VoidColor.BorderSubtle)
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            VoidColor.BorderSubtle
+        )
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -548,9 +723,9 @@ private fun AppTile(app: AppNode) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AppInitialBadge(label = app.label)
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             Text(
                 text = app.label,
                 style = TextStyle(
@@ -579,7 +754,7 @@ private fun BottomNavBar(
                 thickness = 1.dp,
                 color = VoidColor.BorderSubtle
             )
-            
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -587,16 +762,22 @@ private fun BottomNavBar(
                     .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                val items = listOf("Home", "Tasks", "Settings")
-                
-                items.forEachIndexed { index, item ->
+                val navigationItems = listOf(
+                    "Home",
+                    "Tasks",
+                    "Settings"
+                )
+
+                navigationItems.forEach { item ->
                     val isSelected = item == "Home" || item == "Tasks"
                     val isSettings = item == "Settings"
-                    
+
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.clickable {
-                            if (isSettings) onSettingsClick()
+                            if (isSettings) {
+                                onSettingsClick()
+                            }
                         }
                     ) {
                         if (isSelected) {
@@ -605,11 +786,14 @@ private fun BottomNavBar(
                                 color = VoidColor.Violet.copy(alpha = 0.08f)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(
+                                        horizontal = 16.dp,
+                                        vertical = 8.dp
+                                    ),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        imageVector = if (item == "Home") Icons.Filled.Task else Icons.Filled.Task,
+                                        imageVector = Icons.Filled.Task,
                                         contentDescription = item,
                                         tint = VoidColor.Violet,
                                         modifier = Modifier.size(22.dp)
@@ -632,8 +816,12 @@ private fun BottomNavBar(
 }
 
 private fun formatRelativeTime(timestamp: Long): String {
-    val diff = System.currentTimeMillis() - timestamp
+    val diff = (
+        System.currentTimeMillis() - timestamp
+    ).coerceAtLeast(0L)
+
     val minutes = diff / 60000
+
     return when {
         minutes < 1 -> "now"
         minutes < 60 -> "${minutes}m"
